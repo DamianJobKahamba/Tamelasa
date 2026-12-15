@@ -181,9 +181,9 @@
     var v = function (k, d) { return esc(it[k] != null ? it[k] : (d || "")); };
     var html = field("Title", '<input name="title" required maxlength="200" value="' + v("title") + '">') +
       field("Summary", '<textarea name="summary" maxlength="1200">' + v("summary") + "</textarea>");
-    if (type === "news") html += field("Image (optional)", '<input name="image" value="' + v("image") + '" placeholder="amr-climax-01.jpg or https://...">', "The file name of a picture already uploaded to GitHub, or a full web address.") + '<div class="form-row">' + field("Date", '<input name="item_date" type="date" value="' + v("item_date", today()) + '">') + field("Category", '<input name="category" list="dl-news" value="' + v("category", "Announcement") + '"><datalist id="dl-news"><option>Announcement</option><option>Branches</option><option>Opportunity</option><option>Update</option></datalist>') + "</div>";
+    if (type === "news") html += imageFields(it) + '<div class="form-row">' + field("Date", '<input name="item_date" type="date" value="' + v("item_date", today()) + '">') + field("Category", '<input name="category" list="dl-news" value="' + v("category", "Announcement") + '"><datalist id="dl-news"><option>Announcement</option><option>Branches</option><option>Opportunity</option><option>Update</option></datalist>') + "</div>";
     if (type === "event") html += '<div class="form-row">' + field("Date", '<input name="item_date" type="date" required value="' + v("item_date") + '">') + field("Time", '<input name="event_time" placeholder="09:00" value="' + v("event_time") + '">') + "</div>" +
-      '<div class="form-row">' + field("Place", '<input name="place" value="' + v("place") + '">') + field("Type", '<input name="category" list="dl-ev" value="' + v("category", "Seminar") + '"><datalist id="dl-ev"><option>Seminar</option><option>Workshop</option><option>Conference</option><option>Outreach</option><option>Meeting</option></datalist>') + "</div>";
+      '<div class="form-row">' + field("Place", '<input name="place" value="' + v("place") + '">') + field("Type", '<input name="category" list="dl-ev" value="' + v("category", "Seminar") + '"><datalist id="dl-ev"><option>Seminar</option><option>Workshop</option><option>Conference</option><option>Outreach</option><option>Meeting</option></datalist>') + "</div>" + imageFields(it);
     if (type === "opportunity") html += '<div class="form-row">' + field("Category", '<select name="category">' + (D.opportunityCategories || []).map(function (c) { return "<option" + (it.category === c ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>") + field("Organisation", '<input name="org" value="' + v("org") + '">') + "</div>" +
       '<div class="form-row">' + field("Deadline", '<input name="deadline" type="date" value="' + v("deadline") + '">') + field("Link to apply", '<input name="url" type="url" placeholder="https://" value="' + v("url") + '">') + "</div>";
     if (type === "resource") html += '<div class="form-row">' + field("Type", '<select name="category">' + (D.resourceTypes || []).map(function (c) { return "<option" + (it.category === c ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select>") + field("Year", '<input name="year" maxlength="4" value="' + v("year", String(new Date().getFullYear())) + '">') + "</div>" +
@@ -199,12 +199,25 @@
     if (r.error) throw r.error;
     return path;
   }
+  function imageFields(it) {
+    var cur = it && it.image ? " Current picture: " + it.image : "";
+    return field("Picture (optional)", '<input name="imagefile" type="file" accept="image/jpeg,image/png,image/webp">', "JPG, PNG or WebP, up to 5 MB. It is uploaded and shown automatically." + cur) +
+      field("Or a picture file name / web address", '<input name="image" value="' + v2(it, "image") + '" placeholder="amr-climax-01.jpg or https://...">', "Use this if the picture is already in GitHub or on another site. Leave it empty if you upload above.");
+  }
+  function v2(it, k) { return it && it[k] ? esc(it[k]) : ""; }
   function openContentDialog(item) {
     var type = state.ctype;
     dialog((item ? "Edit " : "Add ") + CT[type].toLowerCase().replace(/s$/, ""), contentFields(type, item), "Save", async function (f) {
       var row = { type: type, title: f.title.value.trim(), summary: f.summary.value.trim() || null, published: f.published.checked };
       if (!row.title) throw new Error("Please enter a title.");
       ["item_date", "event_time", "place", "category", "org", "deadline", "url", "year", "image"].forEach(function (k) { if (f[k]) row[k] = f[k].value.trim() || null; });
+      if (f.imagefile && f.imagefile.files[0]) {
+        var img = f.imagefile.files[0];
+        if (!/^image\/(jpeg|png|webp)$/.test(img.type)) throw new Error("The picture must be a JPG, PNG or WebP file.");
+        if (img.size > 5 * 1024 * 1024) throw new Error("The picture is larger than 5 MB.");
+        var ipath = await uploadFile(img);
+        row.image = db.storage.from("documents").getPublicUrl(ipath).data.publicUrl;
+      }
       if (type === "resource" && f.file && f.file.files[0]) {
         var file = f.file.files[0];
         row.file_path = await uploadFile(file);
@@ -365,6 +378,7 @@
   /* ---------- Audit log ---------- */
   var ACTIONS = { role_changed: "Role changed", membership_confirmed: "Membership confirmed", donation_recorded: "Donation recorded", view_members: "Viewed member list", export_members: "Exported member list" };
   async function tabAudit() {
+    if (!isSuper) { panel.innerHTML = '<div class="notice error">Only a super admin can see the activity log.</div>'; return; }
     loading();
     var r = await db.from("audit_log").select("*").order("created_at", { ascending: false }).limit(300);
     if (r.error) return fail(r.error);

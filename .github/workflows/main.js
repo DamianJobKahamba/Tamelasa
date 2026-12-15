@@ -47,7 +47,7 @@
       remoteLinks = res[1] || [];
       rows.forEach(function (r) { if (by[r.type]) by[r.type].push(r); });
       if (by.news.length) D.news = by.news.map(function (r) { return { id: r.id, title: r.title, date: r.item_date || (r.created_at || "").slice(0, 10), category: r.category || "News", summary: r.summary || "", image: r.image || "" }; });
-      if (by.event.length) D.events = by.event.map(function (r) { return { id: r.id, title: r.title, date: r.item_date, time: r.event_time || "", place: r.place || "To be announced", type: r.category || "Event", summary: r.summary || "" }; });
+      if (by.event.length) D.events = by.event.map(function (r) { return { id: r.id, title: r.title, date: r.item_date, time: r.event_time || "", place: r.place || "To be announced", type: r.category || "Event", summary: r.summary || "", image: r.image || "" }; });
       if (by.opportunity.length) D.opportunities = by.opportunity.map(function (r) { return { id: r.id, title: r.title, category: r.category || "Career", org: r.org || "", deadline: r.deadline || "", url: r.url || "#", summary: r.summary || "" }; });
       if (by.resource.length) D.resources = by.resource.map(function (r) { return { id: r.id, title: r.title, type: r.category || "Guide", year: r.year || "", format: r.file_format || "", size: "", file: r.file_path ? fileUrl(r.file_path) : null, link: r.url || null, summary: r.summary || "" }; });
     });
@@ -97,7 +97,7 @@
     var m = d ? d.toLocaleDateString("en-GB", { month: "short" }) : "";
     return '<article class="card event-card hover">' +
       '<div class="date-tile"><div class="m">' + esc(m) + '</div><div class="d">' + (d ? d.getDate() : "") + '</div></div>' +
-      '<div class="event-body"><div class="meta"><span class="badge">' + esc(e.type) + '</span>' + sampleBadge(e) + '</div>' +
+      '<div class="event-body">' + (e.image ? '<img class="ev-img" src="' + esc(e.image) + '" alt="" loading="lazy">' : "") + '<div class="meta"><span class="badge">' + esc(e.type) + '</span>' + sampleBadge(e) + '</div>' +
       '<h3>' + esc(e.title) + '</h3>' +
       '<div class="meta">' + (e.time ? '<span>' + ico("clock") + esc(e.time) + '</span>' : "") + '<span>' + ico("pin") + esc(e.place) + '</span><span>' + ico("calendar") + fmt(e.date) + '</span></div>' +
       '<p>' + esc(e.summary) + '</p></div></article>';

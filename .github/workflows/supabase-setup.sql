@@ -243,9 +243,9 @@ create policy content_update on public.site_content for update using (public.is_
 drop policy if exists content_delete on public.site_content;
 create policy content_delete on public.site_content for delete using (public.is_admin());
 
--- audit log: admins can read; rows are written only by the functions below
+-- audit log: super admins can read; rows are written only by the functions below
 drop policy if exists audit_select on public.audit_log;
-create policy audit_select on public.audit_log for select using (public.is_admin());
+create policy audit_select on public.audit_log for select using (public.is_super_admin());
 
 -- ---------------------------------------------------------------------------
 -- 6. Actions that need extra checks (called by the website or the webhook)

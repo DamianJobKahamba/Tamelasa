@@ -10,4 +10,10 @@ update public.site_content set image = 'radio-hiv-awareness-01.jpg'       where 
 update public.site_content set image = 'world-aids-day-01.jpg'            where type='news' and title like 'World AIDS Day%';
 update public.site_content set image = 'kiut-thanksgiving-charity-01.jpg' where type='news' and title like 'TAMELASA KIUT announces%';
 
-select title, image from public.site_content where type='news' order by item_date;
+update public.site_content set image = 'kiut-thanksgiving-charity-01.jpg' where type='event' and title like 'TAMELASA KIUT Thanksgiving%';
+
+-- Activity log: super admins only
+drop policy if exists audit_select on public.audit_log;
+create policy audit_select on public.audit_log for select using (public.is_super_admin());
+
+select title, image from public.site_content where type in ('news','event') order by item_date;
