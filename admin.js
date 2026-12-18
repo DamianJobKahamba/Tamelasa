@@ -175,10 +175,33 @@
   }
 
   /* ---------- Content ---------- */
-  var CT = { news: "News", event: "Events", opportunity: "Opportunities", resource: "Documents" };
+  var CT = { news: "News", event: "Events", photo: "Gallery photos", leader: "Leadership", branch: "Branches", opportunity: "Opportunities", resource: "Documents" };
   function contentFields(type, it) {
     it = it || {};
     var v = function (k, d) { return esc(it[k] != null ? it[k] : (d || "")); };
+    if (type === "leader") {
+      return field("Full name", '<input name="title" required maxlength="200" value="' + v("title") + '">') +
+        '<div class="form-row">' + field("Role", '<input name="category" list="dl-roles" required value="' + v("category") + '" placeholder="e.g. President"><datalist id="dl-roles"><option>President</option><option>Vice-President</option><option>General Secretary</option><option>Deputy Secretary</option><option>Treasurer</option><option>Publicity Secretary</option></datalist>') + field("Term", '<input name="org" value="' + v("org", "2026-2027") + '">') + "</div>" +
+        field("Short bio (optional)", '<textarea name="summary" maxlength="600">' + v("summary") + "</textarea>") +
+        field("Order on the page", '<input name="sort_order" type="number" min="1" step="1" value="' + v("sort_order") + '">', "1 is shown first. Leave empty to show last.") +
+        imageFields(it) +
+        '<label class="check"><input type="checkbox" name="published"' + (it.published === false ? "" : " checked") + '> <span>Published (visible on the website)</span></label>';
+    }
+    if (type === "branch") {
+      return field("Branch name", '<input name="title" required maxlength="200" value="' + v("title") + '" placeholder="TAMELASA MUHAS">') +
+        '<div class="form-row">' + field("Short name", '<input name="category" required maxlength="40" value="' + v("category") + '" placeholder="MUHAS">', 'Use "National" for the national office.') + field("University", '<input name="org" value="' + v("org") + '">') + "</div>" +
+        field("Instagram or website link", '<input name="url" type="url" placeholder="https://www.instagram.com/..." value="' + v("url") + '">', "Leave empty if not confirmed yet.") +
+        field("Description (optional)", '<textarea name="summary" maxlength="600">' + v("summary") + "</textarea>") +
+        field("Order on the page", '<input name="sort_order" type="number" min="1" step="1" value="' + v("sort_order") + '">', "1 is shown first.") +
+        imageFields(it) +
+        '<label class="check"><input type="checkbox" name="published"' + (it.published === false ? "" : " checked") + '> <span>Published (visible on the website)</span></label>';
+    }
+    if (type === "photo") {
+      return field("Album name", '<input name="category" list="dl-albums" required maxlength="80" value="' + v("category") + '" placeholder="e.g. World AIDS Day 2026"><datalist id="dl-albums">' + albumNames().map(function (n) { return "<option>" + esc(n) + "</option>"; }).join("") + "</datalist>", "Photos with the same album name are shown together on the Gallery page.") +
+        field("Caption (optional)", '<input name="title" maxlength="200" value="' + v("title") + '" placeholder="Describe the photo without naming people">', "Used as the picture description for people using screen readers.") +
+        field(it.id ? "Replace the photo (optional)" : "Photos", '<input name="imagefile" type="file" accept="image/jpeg,image/png,image/webp"' + (it.id ? "" : " multiple required") + ">", (it.id ? "Choose a new file only to replace it. " : "You can choose many photos at once. ") + "JPG, PNG or WebP. Large photos are shrunk automatically.") +
+        '<label class="check"><input type="checkbox" name="published"' + (it.published === false ? "" : " checked") + '> <span>Published (visible on the website)</span></label>';
+    }
     var html = field("Title", '<input name="title" required maxlength="200" value="' + v("title") + '">') +
       field("Summary", '<textarea name="summary" maxlength="1200">' + v("summary") + "</textarea>");
     if (type === "news") html += imageFields(it) + '<div class="form-row">' + field("Date", '<input name="item_date" type="date" value="' + v("item_date", today()) + '">') + field("Category", '<input name="category" list="dl-news" value="' + v("category", "Announcement") + '"><datalist id="dl-news"><option>Announcement</option><option>Branches</option><option>Opportunity</option><option>Update</option></datalist>') + "</div>";
@@ -191,6 +214,31 @@
       field("Or link to the publisher (no file)", '<input name="url" type="url" placeholder="https://" value="' + v("url") + '">', "Use this when you may not re-host the document. The site shows a View at publisher button.");
     html += '<label class="check"><input type="checkbox" name="published"' + (it.published === false ? "" : " checked") + '> <span>Published (visible on the website)</span></label>';
     return html;
+  }
+  var albumCache = [];
+  function albumNames() { return albumCache; }
+  function shrinkImage(file) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var max = 1600, s = Math.min(1, max / Math.max(img.width, img.height));
+        var c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { resolve(b && b.size < file.size ? b : file); }, "image/jpeg", 0.82);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+  async function uploadImage(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Pictures must be JPG, PNG or WebP files.");
+    if (file.size > 25 * 1024 * 1024) throw new Error("A picture is larger than 25 MB.");
+    var blob = await shrinkImage(file);
+    var path = "img/" + Date.now() + "-" + Math.random().toString(36).slice(2, 7) + "-" + file.name.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 40) + ".jpg";
+    var r = await db.storage.from("documents").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+    if (r.error) throw r.error;
+    return db.storage.from("documents").getPublicUrl(path).data.publicUrl;
   }
   async function uploadFile(file) {
     if (file.size > 10 * 1024 * 1024) throw new Error("That file is larger than 10 MB.");
@@ -208,16 +256,27 @@
   function openContentDialog(item) {
     var type = state.ctype;
     dialog((item ? "Edit " : "Add ") + CT[type].toLowerCase().replace(/s$/, ""), contentFields(type, item), "Save", async function (f) {
+      if (type === "photo") {
+        var album = f.category.value.trim(), caption = f.title.value.trim(), files = Array.prototype.slice.call(f.imagefile.files || []);
+        if (!album) throw new Error("Please enter an album name.");
+        if (item) {
+          var up = { category: album, title: caption || album, published: f.published.checked };
+          if (files[0]) up.image = await uploadImage(files[0]);
+          var ur = await db.from("site_content").update(up).eq("id", item.id); if (ur.error) throw ur.error;
+        } else {
+          if (!files.length) throw new Error("Please choose at least one photo.");
+          var rows = [];
+          for (var i = 0; i < files.length; i++) rows.push({ type: "photo", category: album, title: caption || album, image: await uploadImage(files[i]), published: f.published.checked });
+          var ir = await db.from("site_content").insert(rows); if (ir.error) throw ir.error;
+        }
+        tabContent();
+        return;
+      }
       var row = { type: type, title: f.title.value.trim(), summary: f.summary.value.trim() || null, published: f.published.checked };
       if (!row.title) throw new Error("Please enter a title.");
       ["item_date", "event_time", "place", "category", "org", "deadline", "url", "year", "image"].forEach(function (k) { if (f[k]) row[k] = f[k].value.trim() || null; });
-      if (f.imagefile && f.imagefile.files[0]) {
-        var img = f.imagefile.files[0];
-        if (!/^image\/(jpeg|png|webp)$/.test(img.type)) throw new Error("The picture must be a JPG, PNG or WebP file.");
-        if (img.size > 5 * 1024 * 1024) throw new Error("The picture is larger than 5 MB.");
-        var ipath = await uploadFile(img);
-        row.image = db.storage.from("documents").getPublicUrl(ipath).data.publicUrl;
-      }
+      if (f.sort_order) row.sort_order = f.sort_order.value ? Number(f.sort_order.value) : null;
+      if (f.imagefile && f.imagefile.files[0] && type !== "photo") row.image = await uploadImage(f.imagefile.files[0]);
       if (type === "resource" && f.file && f.file.files[0]) {
         var file = f.file.files[0];
         row.file_path = await uploadFile(file);
@@ -233,6 +292,7 @@
     var r = await db.from("site_content").select("*").eq("type", state.ctype).order("created_at", { ascending: false }).limit(500);
     if (r.error) return fail(r.error);
     var items = r.data || [];
+    if (state.ctype === "photo") albumCache = Array.from(new Set(items.map(function (x) { return x.category; }).filter(Boolean)));
     panel.innerHTML =
       '<div class="toolbar"><div class="chips" role="group" aria-label="Content type">' + Object.keys(CT).map(function (k) { return '<button class="chip" type="button" data-ct="' + k + '" aria-pressed="' + (state.ctype === k) + '">' + CT[k] + "</button>"; }).join("") + '</div><button class="btn btn-primary btn-sm" id="c-add" type="button" style="margin-left:auto">Add new</button></div>' +
       '<div class="table-wrap"><table class="t"><thead><tr><th>Title</th><th>Category</th><th>Date</th><th>Published</th><th></th></tr></thead><tbody>' +

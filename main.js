@@ -43,9 +43,16 @@
       rest("site_content?select=*&published=eq.true&order=created_at.desc&limit=500"),
       rest("payment_links?select=*&active=eq.true&order=updated_at.desc")
     ]).then(function (res) {
-      var rows = res[0] || [], by = { news: [], event: [], opportunity: [], resource: [] };
+      var rows = res[0] || [], by = { news: [], event: [], opportunity: [], resource: [], photo: [], leader: [], branch: [] };
       remoteLinks = res[1] || [];
       rows.forEach(function (r) { if (by[r.type]) by[r.type].push(r); });
+      D.photos = by.photo;
+      function bySort(a, b) { return (a.sort_order == null ? 999 : a.sort_order) - (b.sort_order == null ? 999 : b.sort_order); }
+      if (by.leader.length) D.leadership = by.leader.slice().sort(bySort).map(function (r) { return { name: r.title, role: r.category || "", term: r.org || "", image: r.image || "", bio: r.summary || "" }; });
+      if (by.branch.length) D.branches = by.branch.slice().sort(bySort).map(function (r) {
+        var h = (r.url || "").match(/instagram\.com\/([^\/?#]+)/i);
+        return { id: r.id, name: r.title, short: r.category || r.title, uni: r.org || "", url: r.url || "", handle: h ? h[1] : "", national: (r.category || "").toLowerCase() === "national", pending: !r.url, summary: r.summary || "", image: r.image || "" };
+      });
       if (by.news.length) D.news = by.news.map(function (r) { return { id: r.id, title: r.title, date: r.item_date || (r.created_at || "").slice(0, 10), category: r.category || "News", summary: r.summary || "", image: r.image || "" }; });
       if (by.event.length) D.events = by.event.map(function (r) { return { id: r.id, title: r.title, date: r.item_date, time: r.event_time || "", place: r.place || "To be announced", type: r.category || "Event", summary: r.summary || "", image: r.image || "" }; });
       if (by.opportunity.length) D.opportunities = by.opportunity.map(function (r) { return { id: r.id, title: r.title, category: r.category || "Career", org: r.org || "", deadline: r.deadline || "", url: r.url || "#", summary: r.summary || "" }; });
@@ -130,10 +137,10 @@
     if (b.url) link = '<a class="btn btn-outline btn-sm" href="' + esc(b.url) + '" target="_blank" rel="noopener" data-track="social_click" data-track-channel="instagram" data-track-branch="' + esc(b.short) + '">' + ico("instagram") + 'Follow on Instagram</a>';
     else link = '<span class="btn btn-outline btn-sm" aria-disabled="true">Instagram link to be confirmed</span>';
     return '<article class="card hover">' +
-      '<div class="card-icon">' + ico(b.national ? "flag" : "building") + '</div>' +
+      (b.image ? '<img class="avatar-img" style="border-radius:14px" src="' + esc(b.image) + '" alt="" loading="lazy">' : '<div class="card-icon">' + ico(b.national ? "flag" : "building") + '</div>') +
       (b.national ? '<span class="badge gold">National</span>' : '<span class="badge">University branch</span>') +
       '<h3>' + esc(b.name) + '</h3>' +
-      (b.uni ? '<p>' + esc(b.uni) + '</p>' : '<p>The national office of the association.</p>') +
+      (b.uni ? '<p>' + esc(b.uni) + '</p>' : '<p>The national office of the association.</p>') + (b.summary ? '<p>' + esc(b.summary) + '</p>' : "") +
       (b.handle ? '<p class="branch-handle">@' + esc(b.handle) + '</p>' : "") +
       '<div class="card-foot">' + link + '</div></article>';
   }
@@ -171,9 +178,18 @@
     var ev = sortedEvents();
     $("#events-up").innerHTML = ev.up.length ? ev.up.map(eventCard).join("") : emptyState("calendar", "No upcoming events at the moment.");
     $("#events-past").innerHTML = ev.past.length ? ev.past.map(eventCard).join("") : emptyState("calendar", "Past events and reports will appear here.");
-    var g = $("#gallery"), tiles = "";
-    for (var i = 0; i < 6; i++) tiles += '<div class="thumb" role="img" aria-label="Photo placeholder">' + ico("camera") + '</div>';
-    g.innerHTML = tiles;
+  };
+
+  pages.gallery = function () {
+    var box = $("#gallery-remote"), list = D.photos || [];
+    if (!box || !list.length) return;
+    var albums = {}, order = [];
+    list.forEach(function (r) { var k = r.category || "Latest photos"; if (!albums[k]) { albums[k] = []; order.push(k); } albums[k].push(r); });
+    box.innerHTML = order.map(function (k) {
+      return '<h2 class="gal-title">' + esc(k) + '</h2><div class="gallery">' + albums[k].map(function (r) {
+        return '<a href="' + esc(r.image) + '" target="_blank" rel="noopener"><img src="' + esc(r.image) + '" alt="' + esc(r.title || k) + '" loading="lazy"></a>';
+      }).join("") + "</div>";
+    }).join("");
   };
 
   pages.opportunities = function () {
@@ -227,13 +243,19 @@
     $("#branch-list").innerHTML = (D.branches || []).map(branchCard).join("");
   };
 
+  function personCard(p, small) {
+    return '<article class="card person' + (small ? " person-sm" : "") + '">' +
+      (p.image ? '<img class="avatar-img" src="' + esc(p.image) + '" alt="Portrait of ' + esc(p.name || p.role) + '" loading="lazy">' : '<div class="avatar">' + ico("user") + '</div>') +
+      '<h3>' + (p.name ? esc(p.name) : "Name to be added") + '</h3>' +
+      '<p class="branch-handle">' + esc(p.role) + (p.term && !small ? " · " + esc(p.term) : "") + '</p>' +
+      (p.bio && !small ? '<p>' + esc(p.bio) + '</p>' : "") + '</article>';
+  }
   pages.leadership = function () {
-    $("#lead-list").innerHTML = (D.leadership || []).map(function (p) {
-      return '<article class="card person"><div class="avatar">' + ico("user") + '</div>' +
-        '<h3>' + (p.name ? esc(p.name) : "Name to be added") + '</h3>' +
-        '<p class="branch-handle">' + esc(p.role) + '</p>' +
-        '<span class="badge sample">Placeholder</span></article>';
-    }).join("");
+    $("#lead-list").innerHTML = (D.leadership || []).map(function (p) { return personCard(p, false); }).join("");
+  };
+  pages.about = function () {
+    var box = $("#about-leaders");
+    if (box) box.innerHTML = (D.leadership || []).filter(function (p) { return p.name; }).slice(0, 5).map(function (p) { return personCard(p, true); }).join("");
   };
 
   pages.partners = function () {
@@ -280,7 +302,7 @@
     var p = document.body.getAttribute("data-page");
     if (p === "index") p = "home";
     if (!p || !pages[p]) return;
-    var needs = { home: 1, news: 1, events: 1, opportunities: 1, resources: 1, membership: 1 };
+    var needs = { home: 1, about: 1, leadership: 1, branches: 1, gallery: 1, news: 1, events: 1, opportunities: 1, resources: 1, membership: 1 };
     var ready = needs[p] ? loadRemote().catch(function () {}) : Promise.resolve();
     ready.then(function () { pages[p](); });
   });

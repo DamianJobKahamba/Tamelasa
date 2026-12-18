@@ -2,6 +2,11 @@
 -- attaches the uploaded photos to the news items and the event.
 alter table public.site_content add column if not exists image text;
 
+-- allow gallery photos as a content type
+alter table public.site_content drop constraint if exists site_content_type_check;
+alter table public.site_content add constraint site_content_type_check
+  check (type in ('news','event','opportunity','resource','photo'));
+
 update public.site_content set image = 'mobile-lab-minister-visit-01.jpg' where type='news' and title like 'Deputy Minister visits%';
 update public.site_content set image = 'pharmatech-expo-01.jpg'           where type='news' and title like 'TAMELASA exhibits at PHARMATECH%';
 update public.site_content set image = 'amr-announcement-01.jpg'          where type='news' and title like 'AMR Awareness Week: Chief%';

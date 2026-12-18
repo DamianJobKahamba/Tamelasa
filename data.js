@@ -56,12 +56,11 @@ window.TAMELASA_DATA = {
 
   /* Leadership: names are added by TAMELASA; nothing is invented here */
   leadership: [
-    { role: "National Chairperson",  name: "" },
-    { role: "Vice Chairperson",      name: "" },
-    { role: "General Secretary",     name: "" },
-    { role: "Treasurer",             name: "" },
-    { role: "Publicity Secretary",   name: "" },
-    { role: "Branch Coordinators",   name: "" }
+    { role: "President",         name: "Ndamie Maulidi Mtalima", term: "2026-2027", image: "leader-president.jpg" },
+    { role: "Vice-President",    name: "Lucy Stanley Mariki",    term: "2026-2027", image: "leader-vice-president.jpg" },
+    { role: "General Secretary", name: "Nancy Amani Peter",      term: "2026-2027", image: "leader-general-secretary.jpg" },
+    { role: "Deputy Secretary",  name: "Ally Abrahman Said",     term: "2026-2027", image: "leader-deputy-secretary.jpg" },
+    { role: "Treasurer",         name: "Rachel Alex Natai",      term: "2026-2027", image: "leader-treasurer.jpg" }
   ],
 
   /* Partners and supporters */

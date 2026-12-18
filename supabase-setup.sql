@@ -74,7 +74,7 @@ create table if not exists public.payment_links (
 
 create table if not exists public.site_content (
   id          uuid primary key default gen_random_uuid(),
-  type        text not null check (type in ('news','event','opportunity','resource')),
+  type        text not null check (type in ('news','event','opportunity','resource','photo','leader','branch')),
   title       text not null,
   summary     text,
   category    text,
@@ -431,3 +431,7 @@ grant select on public.audit_log to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.is_super_admin() to anon, authenticated;
 grant execute on function public.actor_name() to authenticated;
+
+-- extra content fields (pictures, ordering)
+alter table public.site_content add column if not exists image text;
+alter table public.site_content add column if not exists sort_order integer;
